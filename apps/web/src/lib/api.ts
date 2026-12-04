@@ -4,6 +4,18 @@ export type ContractTier = 'premium' | 'standard' | 'basic'
 export type TicketStatus =
   'new' | 'acknowledged' | 'in_progress' | 'en_route' | 'waiting_customer' | 'resolved'
 export type SlaState = 'ok' | 'risk' | 'breach' | 'paused'
+export type TicketChannel = 'phone' | 'email' | 'line' | 'portal'
+
+export type Customer = { id: string; name: string }
+
+export type Contract = {
+  id: string
+  number: string
+  customerId: string
+  tier: ContractTier
+  startDate: string
+  endDate: string
+}
 
 export type TicketListItem = {
   id: number
@@ -21,11 +33,25 @@ export type TicketListItem = {
 
 type ApiError = { error: { code: string; message: string } }
 
-export const getJson = async <T>(path: string, signal?: AbortSignal): Promise<T> => {
-  const res = await fetch(path, { signal })
+const request = async <T>(path: string, init: RequestInit): Promise<T> => {
+  const res = await fetch(path, init).catch((error: unknown) => {
+    if (init.signal?.aborted) throw error
+    throw new Error('เชื่อมต่อระบบไม่ได้ ตรวจเครือข่ายและว่า API ทำงานอยู่ แล้วลองอีกครั้ง')
+  })
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as ApiError | null
-    throw new Error(body?.error.message ?? `เรียก ${path} ไม่สำเร็จ (${res.status})`)
+    throw new Error(
+      body?.error.message ?? `ระบบไม่ตอบสนอง (${res.status}) ตรวจว่า API ทำงานอยู่ แล้วลองอีกครั้ง`
+    )
   }
   return (await res.json()) as T
 }
+
+export const getJson = <T>(path: string, signal?: AbortSignal) => request<T>(path, { signal })
+
+export const postJson = <T>(path: string, body: unknown) =>
+  request<T>(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body)
+  })

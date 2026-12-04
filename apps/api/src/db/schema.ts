@@ -18,6 +18,9 @@ export const TICKET_STATUSES = [
 ] as const
 export type TicketStatus = (typeof TICKET_STATUSES)[number]
 
+export const TICKET_CHANNELS = ['phone', 'email', 'line', 'portal'] as const
+export type TicketChannel = (typeof TICKET_CHANNELS)[number]
+
 export const ENGINEER_TEAMS = ['network', 'server', 'onsite'] as const
 export type EngineerTeam = (typeof ENGINEER_TEAMS)[number]
 
@@ -89,6 +92,8 @@ export const tickets = sqliteTable(
     title: text('title').notNull(),
     description: text('description').notNull().default(''),
     priority: integer('priority').notNull(),
+    // ช่องทางแจ้งเหตุ (ว่างได้สำหรับ Ticket เก่า บังคับที่ Zod เมื่อสร้างใหม่)
+    channel: text('channel', { enum: TICKET_CHANNELS }),
     status: text('status', { enum: TICKET_STATUSES }).notNull().default('new'),
     requiresOnsite: integer('requires_onsite', { mode: 'boolean' }).notNull().default(false),
     engineerId: text('engineer_id').references(() => engineers.id),

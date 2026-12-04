@@ -20,6 +20,12 @@ export const getContract = async (db: Db, id: string) => {
   return { ...row.contract, customer: { id: row.customer.id, name: row.customer.name } }
 }
 
+const THAI_OFFSET_MS = 7 * 60 * 60 * 1000
+
+/** วันที่ตามเวลาประเทศไทย (UTC+7) ในรูปแบบ YYYY-MM-DD */
+export const toThaiDate = (at: Date) =>
+  new Date(at.getTime() + THAI_OFFSET_MS).toISOString().slice(0, 10)
+
 /** สัญญายังใช้งานอยู่ ณ วันที่ที่ระบุ (YYYY-MM-DD ตามเวลาประเทศไทย) */
 export const isContractActive = (contract: { startDate: string; endDate: string }, date: string) =>
   contract.startDate <= date && date <= contract.endDate

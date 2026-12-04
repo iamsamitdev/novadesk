@@ -22,6 +22,12 @@ export class AppError extends Error {
 
 export const notFound = (message: string) => new AppError(404, 'NOT_FOUND', message)
 
+/** ข้อมูลถูกรูปแบบ แต่ขัดกับกติกาของระบบ */
+export const unprocessable = (code: string, message: string) => new AppError(422, code, message)
+
+export const invalidJson = () =>
+  new AppError(400, 'INVALID_JSON', 'อ่านข้อมูลไม่ได้ ตรวจว่าส่ง JSON ที่ถูกต้อง')
+
 export const validationError = (error: ZodError) => {
   const detail = error.issues
     .map((issue) =>
