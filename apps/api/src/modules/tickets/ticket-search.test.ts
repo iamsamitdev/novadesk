@@ -171,6 +171,47 @@ describe('AC-4: ลำดับในคิวงาน', () => {
   })
 })
 
+describe('ลำดับคิวเมื่อปนสัญญาที่นับเวลาต่างกัน', () => {
+  it('เรียงตามเวลาครบกำหนดจริง ไม่ใช่จำนวนนาทีทำการที่เหลือ', async () => {
+    // พฤหัส 17:20 น.: Standard เหลือ 20 นาทีทำการ (ครบพรุ่งนี้ 08:40) Premium เหลือ 25 นาทีจริง
+    const now = new Date('2026-12-03T10:20:00.000Z')
+    const mixedDb = createTestDb()
+    await seedReference(mixedDb)
+    await seedTickets(
+      mixedDb,
+      [
+        {
+          code: 'ND-1',
+          customerId: 'cus-sriaksorn',
+          contractId: 'ma-2569-021',
+          title: 'Standard',
+          priority: 2,
+          reportedAgo: 10
+        },
+        {
+          code: 'ND-2',
+          customerId: 'cus-vejthara',
+          contractId: 'ma-2569-014',
+          title: 'Premium',
+          priority: 2,
+          requiresOnsite: true,
+          reportedAgo: 95,
+          ackAfter: 5
+        }
+      ],
+      now
+    )
+    const mixedApp = createApp({ db: mixedDb, now: () => now })
+
+    const body = (await (await mixedApp.request('/api/tickets')).json()) as { items: Item[] }
+
+    expect(body.items.map((item) => [item.code, item.sla.remainingMinutes])).toEqual([
+      ['ND-2', 25],
+      ['ND-1', 20]
+    ])
+  })
+})
+
 // AC-6: SLA ที่หน้าจอแสดง คำนวณด้วย modules/sla
 describe('AC-6: SLA ที่ส่งให้หน้าจอ', () => {
   const slaOf = async (ticket: {
