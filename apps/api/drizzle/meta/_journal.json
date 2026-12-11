@@ -22,6 +22,13 @@
       "when": 1796358355317,
       "tag": "0002_tough_overlord",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796973535551,
+      "tag": "0003_nifty_wildside",
+      "breakpoints": true
     }
   ]
 }
