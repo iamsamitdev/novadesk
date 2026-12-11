@@ -2,6 +2,7 @@ import type { Db } from './client'
 import {
   contracts,
   customers,
+  dispatches,
   engineers,
   holidays,
   sites,
@@ -653,6 +654,31 @@ export const seedTickets = async (db: Db, list: SeedTicket[], now: Date) => {
   return rows
 }
 
+// การส่งช่างที่ยังไม่จบ ให้ตรงกับสถานะช่างใน ENGINEERS
+const OPEN_DISPATCHES = [
+  { code: 'ND-2019', status: 'onsite' },
+  { code: 'ND-2034', status: 'en_route' },
+  { code: 'ND-2038', status: 'en_route' }
+] as const
+
+const seedDispatches = async (db: Db, rows: (typeof tickets.$inferSelect)[]) => {
+  const values = OPEN_DISPATCHES.map(({ code, status }) => {
+    const ticket = rows.find((row) => row.code === code)
+    if (!ticket?.engineerId || !ticket.acknowledgedAt) {
+      throw new Error(`ข้อมูลตั้งต้นของ ${code} ไม่ครบสำหรับการส่งช่าง`)
+    }
+    return {
+      ticketId: ticket.id,
+      engineerId: ticket.engineerId,
+      status,
+      assignedAt: ticket.acknowledgedAt,
+      enRouteAt: minutesAfter(ticket.acknowledgedAt, 5),
+      onsiteAt: ticket.onsiteAt
+    }
+  })
+  await db.insert(dispatches).values(values)
+}
+
 /** ข้อมูลสำหรับเครื่องพัฒนา (npm run db:reset) */
 export const seedDev = async (db: Db, now = new Date()) => {
   await seedReference(db)
@@ -685,6 +711,8 @@ export const seedDev = async (db: Db, now = new Date()) => {
       }
     ])
   }
+
+  await seedDispatches(db, rows)
 
   return { tickets: rows.length }
 }

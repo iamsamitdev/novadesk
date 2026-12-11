@@ -31,6 +31,60 @@ export type TicketListItem = {
   sla: { state: SlaState; label: string; target: string; usedPercent: number }
 }
 
+export type SlaStage = 'ack' | 'onsite' | 'resolve'
+export type EngineerStatus = 'available' | 'busy' | 'en_route' | 'onsite' | 'off'
+
+export type TicketEvent = {
+  id: number
+  kind: 'customer_message' | 'reply' | 'internal_note' | 'system'
+  author: string
+  body: string
+  createdAt: string
+}
+
+export type TicketDetail = {
+  code: string
+  title: string
+  priority: 1 | 2 | 3 | 4
+  status: TicketStatus
+  channel: TicketChannel | null
+  requiresOnsite: boolean
+  pausedReason: string | null
+  reportedAt: string
+  acknowledgedAt: string | null
+  onsiteAt: string | null
+  resolvedAt: string | null
+  customer: Customer
+  contract: Contract
+  site: { name: string } | null
+  engineer: { id: string; name: string; initials: string } | null
+  sla: {
+    stage: SlaStage | null
+    stageName: string
+    state: SlaState
+    label: string
+    target: string
+    usedPercent: number
+  }
+  slaDueAt: { ack: string; onsite: string | null; resolve: string }
+  events: TicketEvent[]
+}
+
+export type EngineerSuggestion = {
+  engineerId: string
+  name: string
+  initials: string
+  status: EngineerStatus
+  etaMinutes: number
+  fitsSla: boolean
+  lateByMinutes?: number
+}
+
+export type EngineerSuggestions = {
+  remainingMinutes: number | null
+  items: EngineerSuggestion[]
+}
+
 type ApiError = { error: { code: string; message: string } }
 
 const request = async <T>(path: string, init: RequestInit): Promise<T> => {
