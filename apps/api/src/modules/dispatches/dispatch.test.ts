@@ -331,7 +331,8 @@ describe('GET /api/tickets/:code/engineer-suggestions', () => {
           siteId: 'site-sriaksorn-hq',
           reportedAgo: 24
         },
-        remaining: 216
+        // รับแจ้ง 13:36 ครบ 4 ชม. ทำการวันรุ่งขึ้น 08:36 เทียบ ETA ด้วยนาทีตามนาฬิกาจริง
+        remaining: 1116
       },
       {
         tier: 'Basic',

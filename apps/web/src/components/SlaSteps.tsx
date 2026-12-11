@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react'
 import type { SlaStage, SlaState, TicketDetail } from '../lib/api'
-import { formatSpan, formatWhen } from '../lib/format'
+import { formatWhen } from '../lib/format'
 
 const CURRENT_ACCENT: Record<SlaState, string> = {
   ok: 'shadow-[inset_0_3px_0_var(--color-sla-ok)]',
@@ -50,7 +50,7 @@ const StepDetail = ({ step, ticket }: { step: Step; ticket: TicketDetail }) => {
           (isLate(step) ? (
             <span className="text-sla-breach"> เกิน SLA</span>
           ) : (
-            ` ภายใน ${formatSpan(ticket.reportedAt, step.dueAt)}`
+            step.stage !== 'reported' && ` ภายใน ${sla.targets[step.stage].replace('SLA ', '')}`
           ))}
       </span>
     )

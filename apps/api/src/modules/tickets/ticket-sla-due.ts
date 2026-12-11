@@ -1,24 +1,17 @@
 import type { ContractTier } from '../../db/schema'
-import { calcSla } from '../../legacy/sla'
+import type { Holidays } from '../sla/sla-calendar'
+import { calcSla } from '../sla/sla-engine'
 
-type SlaTicket = { reportedAt: string; priority: number; requiresOnsite: boolean }
+type DueTicket = { reportedAt: string; priority: number; requiresOnsite: boolean }
 
-/**
- * เวลาครบกำหนดของแต่ละขั้นตาม Logic SLA เดิม
- * calcSla คืนเฉพาะขั้นถัดไป จึงจำลอง Ticket ให้อยู่ที่ขั้นนั้น แล้วคำนวณ ณ เวลารับแจ้ง
- */
-export const slaDueAt = (ticket: SlaTicket, tier: ContractTier) => {
-  const reported = new Date(ticket.reportedAt)
-  const dueAfter = (acknowledgedAt: string | null, requiresOnsite: boolean) => {
-    const atStage = { ...ticket, status: 'new', acknowledgedAt, onsiteAt: null, requiresOnsite }
-    const minutes = calcSla(atStage, tier, reported).remainingMinutes
-    return new Date(reported.getTime() + minutes * 60_000).toISOString()
+/** เวลาครบกำหนดของแต่ละขั้น (ไม่รวมช่วงหยุดนับ) */
+export const slaDueAt = (ticket: DueTicket, tier: ContractTier, holidays: Holidays) => {
+  const open = {
+    ...ticket,
+    status: 'new' as const,
+    pausedReason: null,
+    acknowledgedAt: null,
+    onsiteAt: null
   }
-  const hasOnsite = ticket.requiresOnsite && ticket.priority !== 4
-
-  return {
-    ack: dueAfter(null, false),
-    onsite: hasOnsite ? dueAfter(ticket.reportedAt, true) : null,
-    resolve: dueAfter(ticket.reportedAt, false)
-  }
+  return calcSla(open, tier, new Date(ticket.reportedAt), { holidays, pauses: [] }).dueAt
 }

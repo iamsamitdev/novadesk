@@ -33,14 +33,6 @@ export const formatWhen = (iso: string) => {
 export const formatReportedAt = (iso: string) =>
   isToday(new Date(iso)) ? `วันนี้ ${formatWhen(iso)}` : formatWhen(iso)
 
-/** ระยะเวลาระหว่างสองจุด เช่น "15 นาที", "2 ชม.", "3 วัน" */
-export const formatSpan = (fromIso: string, toIso: string) => {
-  const minutes = Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 60_000)
-  if (minutes >= 1440) return `${Math.round(minutes / 1440)} วัน`
-  if (minutes >= 60) return `${Math.round(minutes / 60)} ชม.`
-  return `${minutes} นาที`
-}
-
 export const firstName = (name: string) => name.split(' ')[0] ?? name
 
 /** อักษรย่อ 2 ตัวจากชื่อและนามสกุล ข้ามสระหน้า */

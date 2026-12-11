@@ -16,7 +16,8 @@ import {
   type Ticket
 } from '../../db/schema'
 import { AppError, notFound, unprocessable } from '../../lib/errors'
-import { calcSla } from '../../legacy/sla'
+import { loadSlaContext } from '../sla/sla-context'
+import { calcSla, type SlaContext } from '../sla/sla-engine'
 import type { CreateDispatchInput, UpdateDispatchInput } from './dispatch-schema'
 import { etaMinutes, haversineKm, slaFit, sortSuggestions, travelStart } from './eta'
 
@@ -52,20 +53,26 @@ const requireOpenWithSite = (ticket: Ticket, site: Site | null): Site => {
 }
 
 /**
- * เวลาที่เหลือของขั้น "ถึงหน้างาน" ตาม Logic SLA เดิม คืน null เมื่อไม่มีขั้นนี้
- * calcSla คืนเฉพาะขั้นถัดไป จึงส่งสำเนาที่ถือว่าตอบรับแล้ว
+ * นาทีตามนาฬิกาจริงจนถึงเวลาครบกำหนดของขั้น "ถึงหน้างาน" เพื่อเทียบกับเวลาเดินทางของช่าง
+ * คืน null เมื่อไม่มีขั้นนี้
  */
-const remainingOnsiteMinutes = (ticket: Ticket, tier: Contract['tier'], now: Date) => {
-  if (!ticket.requiresOnsite || ticket.priority === 4 || ticket.onsiteAt) return null
-  const acknowledged = { ...ticket, acknowledgedAt: ticket.acknowledgedAt ?? ticket.reportedAt }
-  return calcSla(acknowledged, tier, now).remainingMinutes
+const remainingOnsiteMinutes = (
+  ticket: Ticket,
+  tier: Contract['tier'],
+  now: Date,
+  context: SlaContext
+) => {
+  if (ticket.onsiteAt) return null
+  const due = calcSla(ticket, tier, now, context).dueAt.onsite
+  return due === null ? null : Math.round((Date.parse(due) - now.getTime()) / 60_000)
 }
 
 /** ช่างที่เข้างานอยู่ พร้อมเวลาเดินทางถึงหน้างานของ Ticket โดยประมาณ */
 export const suggestEngineers = async (db: Db, code: string, now: Date) => {
   const { ticket, contract, site } = await findTicket(db, code)
   const destination = requireOpenWithSite(ticket, site)
-  const remainingMinutes = remainingOnsiteMinutes(ticket, contract.tier, now)
+  const contextOf = await loadSlaContext(db, [ticket.id])
+  const remainingMinutes = remainingOnsiteMinutes(ticket, contract.tier, now, contextOf(ticket.id))
 
   const rows = await db
     .select({ engineer: engineers, currentSite: sites })

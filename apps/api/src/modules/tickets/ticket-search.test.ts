@@ -171,7 +171,48 @@ describe('AC-4: ลำดับในคิวงาน', () => {
   })
 })
 
-// AC-6 ยืนยันพฤติกรรมของ legacy ที่หน้าจอจะแสดง จึงผ่านได้ตั้งแต่ก่อนแก้โค้ด
+describe('ลำดับคิวเมื่อปนสัญญาที่นับเวลาต่างกัน', () => {
+  it('เรียงตามเวลาครบกำหนดจริง ไม่ใช่จำนวนนาทีทำการที่เหลือ', async () => {
+    // พฤหัส 17:20 น.: Standard เหลือ 20 นาทีทำการ (ครบพรุ่งนี้ 08:40) Premium เหลือ 25 นาทีจริง
+    const now = new Date('2026-12-03T10:20:00.000Z')
+    const mixedDb = createTestDb()
+    await seedReference(mixedDb)
+    await seedTickets(
+      mixedDb,
+      [
+        {
+          code: 'ND-1',
+          customerId: 'cus-sriaksorn',
+          contractId: 'ma-2569-021',
+          title: 'Standard',
+          priority: 2,
+          reportedAgo: 10
+        },
+        {
+          code: 'ND-2',
+          customerId: 'cus-vejthara',
+          contractId: 'ma-2569-014',
+          title: 'Premium',
+          priority: 2,
+          requiresOnsite: true,
+          reportedAgo: 95,
+          ackAfter: 5
+        }
+      ],
+      now
+    )
+    const mixedApp = createApp({ db: mixedDb, now: () => now })
+
+    const body = (await (await mixedApp.request('/api/tickets')).json()) as { items: Item[] }
+
+    expect(body.items.map((item) => [item.code, item.sla.remainingMinutes])).toEqual([
+      ['ND-2', 25],
+      ['ND-1', 20]
+    ])
+  })
+})
+
+// AC-6: SLA ที่หน้าจอแสดง คำนวณด้วย modules/sla
 describe('AC-6: SLA ที่ส่งให้หน้าจอ', () => {
   const slaOf = async (ticket: {
     contractId: 'ma-2569-014' | 'ma-2569-021' | 'ma-2569-027'
@@ -194,7 +235,7 @@ describe('AC-6: SLA ที่ส่งให้หน้าจอ', () => {
     return body.items[0]!.sla
   }
 
-  // เป้าหมายตอบรับ: Premium 15, Standard 30, Basic 120 นาที (legacy นับตามนาฬิกาปกติ)
+  // เป้าหมายตอบรับ: Premium 15, Standard 30, Basic 120 นาที (ทุกกรณีอยู่ในเวลาทำการ)
   it.each<['ma-2569-014' | 'ma-2569-021' | 'ma-2569-027', number, string, number]>([
     ['ma-2569-014', 11, 'ok', 4],
     ['ma-2569-014', 12, 'risk', 3],
@@ -222,8 +263,8 @@ describe('AC-6: SLA ที่ส่งให้หน้าจอ', () => {
       ackAfter: 10
     })
 
-    expect(sla.target).toBe('SLA 3 วัน')
-    expect(sla.label).toBe('แก้ไขเสร็จ เหลือ 2 วัน')
+    expect(sla.target).toBe('SLA 3 วันทำการ')
+    expect(sla.label).toBe('แก้ไขเสร็จ เหลือ 2 วันทำการ')
     expect(sla.state).toBe('ok')
   })
 
