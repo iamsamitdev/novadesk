@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 // ข้อมูลทั้งหมดของ NovaDesk เป็นข้อมูลสมมติ
 // เวลาเก็บเป็นข้อความ ISO 8601 แบบ UTC เช่น 2026-12-03T05:45:00.000Z
@@ -30,6 +30,10 @@ export type EngineerStatus = (typeof ENGINEER_STATUSES)[number]
 
 export const TICKET_EVENT_KINDS = ['customer_message', 'reply', 'internal_note', 'system'] as const
 export type TicketEventKind = (typeof TICKET_EVENT_KINDS)[number]
+
+// ลำดับใน Array คือลำดับการเปลี่ยนสถานะ ข้ามขั้นหรือย้อนขั้นไม่ได้
+export const DISPATCH_STATUSES = ['assigned', 'en_route', 'onsite', 'done'] as const
+export type DispatchStatus = (typeof DISPATCH_STATUSES)[number]
 
 export const customers = sqliteTable('customers', {
   id: text('id').primaryKey(),
@@ -128,6 +132,32 @@ export const ticketEvents = sqliteTable(
   (table) => [index('ticket_events_ticket_idx').on(table.ticketId)]
 )
 
+// การส่งช่างไปหน้างาน Ticket หนึ่งมีรายการที่ยังไม่ done ได้ครั้งละ 1 รายการ
+export const dispatches = sqliteTable(
+  'dispatches',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    ticketId: integer('ticket_id')
+      .notNull()
+      .references(() => tickets.id),
+    engineerId: text('engineer_id')
+      .notNull()
+      .references(() => engineers.id),
+    status: text('status', { enum: DISPATCH_STATUSES }).notNull().default('assigned'),
+    assignedAt: text('assigned_at').notNull(),
+    enRouteAt: text('en_route_at'),
+    onsiteAt: text('onsite_at'),
+    doneAt: text('done_at')
+  },
+  (table) => [
+    index('dispatches_ticket_idx').on(table.ticketId),
+    index('dispatches_engineer_idx').on(table.engineerId),
+    uniqueIndex('dispatches_active_ticket_unique')
+      .on(table.ticketId)
+      .where(sql`status <> 'done'`)
+  ]
+)
+
 // วันหยุดที่ไม่นับเป็นวันทำการ (ใช้กับสัญญา Standard และ Basic)
 export const holidays = sqliteTable('holidays', {
   date: text('date').primaryKey(),
@@ -141,4 +171,5 @@ export type Engineer = typeof engineers.$inferSelect
 export type Ticket = typeof tickets.$inferSelect
 export type NewTicket = typeof tickets.$inferInsert
 export type TicketEvent = typeof ticketEvents.$inferSelect
+export type Dispatch = typeof dispatches.$inferSelect
 export type Holiday = typeof holidays.$inferSelect

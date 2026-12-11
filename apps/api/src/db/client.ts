@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -18,9 +19,30 @@ export const MIGRATIONS_DIR = join(API_ROOT, 'drizzle')
 export const resolveDbFile = (fileName: string) =>
   fileName === ':memory:' ? fileName : resolve(API_ROOT, fileName)
 
-export const createDb = (sqlite: DatabaseSync): Db =>
-  drizzle(
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+type RunTransaction = <T>(work: (tx: Tx) => Promise<T>) => Promise<T>
+
+const transactionRunners = new WeakMap<Db, RunTransaction>()
+
+/**
+ * เขียนหลายตารางใน Transaction เดียว ใช้ฟังก์ชันนี้แทน db.transaction เสมอ
+ * ฐานข้อมูลมี Connection เดียว Query ของคำขออื่นจึงต้องรอจน Transaction จบ
+ * ไม่อย่างนั้นจะถูก commit หรือ rollback ไปพร้อมกัน ห้ามเรียกซ้อนกัน และใน work ให้ใช้ tx เท่านั้น
+ */
+export const runInTransaction = <T>(db: Db, work: (tx: Tx) => Promise<T>): Promise<T> => {
+  const run = transactionRunners.get(db)
+  if (!run) throw new Error('ฐานข้อมูลนี้ไม่ได้สร้างด้วย createDb')
+  return run(work)
+}
+
+export const createDb = (sqlite: DatabaseSync): Db => {
+  const insideTransaction = new AsyncLocalStorage<true>()
+  /** จบเมื่อ Transaction ล่าสุดในคิวจบ เป็น null เมื่อไม่มี Transaction ค้าง */
+  let pending: Promise<void> | null = null
+
+  const db: Db = drizzle(
     async (query, params, method) => {
+      while (pending && !insideTransaction.getStore()) await pending
       const statement = sqlite.prepare(query)
       const values = params as SQLInputValue[]
       if (method === 'run') {
@@ -37,6 +59,24 @@ export const createDb = (sqlite: DatabaseSync): Db =>
     },
     { schema }
   )
+
+  transactionRunners.set(db, <T>(work: (tx: Tx) => Promise<T>) => {
+    const previous = pending ?? Promise.resolve()
+    const result = previous.then(() => insideTransaction.run(true, () => db.transaction(work)))
+    const settled: Promise<void> = result
+      .then(
+        () => undefined,
+        () => undefined
+      )
+      .then(() => {
+        if (pending === settled) pending = null
+      })
+    pending = settled
+    return result
+  })
+
+  return db
+}
 
 export const openSqlite = (fileName: string) => {
   const sqlite = new DatabaseSync(resolveDbFile(fileName))

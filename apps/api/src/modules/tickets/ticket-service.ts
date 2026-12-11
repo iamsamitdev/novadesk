@@ -15,6 +15,7 @@ import { formatThaiDate, toTicketRow } from '../../legacy/ticket-utils'
 import { isContractActive, toThaiDate } from '../contracts/contract-service'
 import { nextTicketCode } from './ticket-code'
 import type { CreateTicketInput, ListTicketsQuery } from './ticket-schema'
+import { slaDueAt } from './ticket-sla-due'
 import { sortByNewest, sortBySlaRemaining } from './ticket-sort'
 
 const MAX_CODE_ATTEMPTS = 3
@@ -178,6 +179,7 @@ export const getTicketByCode = async (db: Db, code: string, now: Date) => {
     site: site ?? null,
     engineer: row.engineer,
     sla: calcSla(row.ticket, row.contract.tier, now),
+    slaDueAt: slaDueAt(row.ticket, row.contract.tier),
     events
   }
 }
