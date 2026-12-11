@@ -6,6 +6,7 @@ import { contractRoutes } from './modules/contracts/contract-routes'
 import { customerRoutes } from './modules/customers/customer-routes'
 import { dispatchRoutes, ticketDispatchRoutes } from './modules/dispatches/dispatch-routes'
 import { engineerRoutes } from './modules/engineers/engineer-routes'
+import { slaRoutes } from './modules/sla/sla-routes'
 import { ticketRoutes } from './modules/tickets/ticket-routes'
 
 export type AppDeps = {
@@ -24,6 +25,7 @@ export const createApp = ({ db, now = () => new Date() }: AppDeps) => {
   app.route('/api/tickets', ticketDispatchRoutes(db, now))
   app.route('/api/dispatches', dispatchRoutes(db, now))
   app.route('/api/engineers', engineerRoutes(db))
+  app.route('/api/sla', slaRoutes(db, now))
 
   app.notFound((c) =>
     c.json(

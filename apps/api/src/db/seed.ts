@@ -6,6 +6,7 @@ import {
   engineers,
   holidays,
   sites,
+  slaPauses,
   ticketEvents,
   tickets,
   type NewTicket
@@ -679,6 +680,25 @@ const seedDispatches = async (db: Db, rows: (typeof tickets.$inferSelect)[]) => 
   await db.insert(dispatches).values(values)
 }
 
+// Ticket ที่รอลูกค้า เริ่มหยุดนับหลังรับแจ้งกี่นาที
+const OPEN_PAUSES = [
+  { code: 'ND-2027', after: 60 },
+  { code: 'ND-2033', after: 90 }
+]
+
+const seedPauses = async (db: Db, rows: (typeof tickets.$inferSelect)[]) => {
+  const values = OPEN_PAUSES.map(({ code, after }) => {
+    const ticket = rows.find((row) => row.code === code)
+    if (!ticket?.pausedReason) throw new Error(`ข้อมูลตั้งต้นของ ${code} ไม่มีเหตุผลที่หยุดนับ`)
+    return {
+      ticketId: ticket.id,
+      startedAt: minutesAfter(ticket.reportedAt, after),
+      reason: ticket.pausedReason
+    }
+  })
+  await db.insert(slaPauses).values(values)
+}
+
 /** ข้อมูลสำหรับเครื่องพัฒนา (npm run db:reset) */
 export const seedDev = async (db: Db, now = new Date()) => {
   await seedReference(db)
@@ -713,6 +733,7 @@ export const seedDev = async (db: Db, now = new Date()) => {
   }
 
   await seedDispatches(db, rows)
+  await seedPauses(db, rows)
 
   return { tickets: rows.length }
 }

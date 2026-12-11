@@ -158,6 +158,21 @@ export const dispatches = sqliteTable(
   ]
 )
 
+// ช่วงที่หยุดนับ SLA (สถานะรอลูกค้า) endedAt ว่างเมื่อยังหยุดอยู่
+export const slaPauses = sqliteTable(
+  'sla_pauses',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    ticketId: integer('ticket_id')
+      .notNull()
+      .references(() => tickets.id),
+    startedAt: text('started_at').notNull(),
+    endedAt: text('ended_at'),
+    reason: text('reason').notNull()
+  },
+  (table) => [index('sla_pauses_ticket_idx').on(table.ticketId)]
+)
+
 // วันหยุดที่ไม่นับเป็นวันทำการ (ใช้กับสัญญา Standard และ Basic)
 export const holidays = sqliteTable('holidays', {
   date: text('date').primaryKey(),

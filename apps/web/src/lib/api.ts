@@ -65,9 +65,20 @@ export type TicketDetail = {
     label: string
     target: string
     usedPercent: number
+    targets: Record<SlaStage, string>
   }
   slaDueAt: { ack: string; onsite: string | null; resolve: string }
   events: TicketEvent[]
+}
+
+export type SlaDashboard = {
+  asOf: string
+  compliance: { percent: number | null; targetPercent: number }
+  breached: { count: number; longest: string | null }
+  dueSoon: { count: number; unassigned: number }
+  paused: { count: number; longest: string | null }
+  urgent: TicketListItem[]
+  targets: ({ tier: ContractTier } & Record<SlaStage, string>)[]
 }
 
 export type EngineerSuggestion = {

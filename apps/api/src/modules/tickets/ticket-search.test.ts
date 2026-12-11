@@ -171,7 +171,7 @@ describe('AC-4: ลำดับในคิวงาน', () => {
   })
 })
 
-// AC-6 ยืนยันพฤติกรรมของ legacy ที่หน้าจอจะแสดง จึงผ่านได้ตั้งแต่ก่อนแก้โค้ด
+// AC-6: SLA ที่หน้าจอแสดง คำนวณด้วย modules/sla
 describe('AC-6: SLA ที่ส่งให้หน้าจอ', () => {
   const slaOf = async (ticket: {
     contractId: 'ma-2569-014' | 'ma-2569-021' | 'ma-2569-027'
@@ -194,7 +194,7 @@ describe('AC-6: SLA ที่ส่งให้หน้าจอ', () => {
     return body.items[0]!.sla
   }
 
-  // เป้าหมายตอบรับ: Premium 15, Standard 30, Basic 120 นาที (legacy นับตามนาฬิกาปกติ)
+  // เป้าหมายตอบรับ: Premium 15, Standard 30, Basic 120 นาที (ทุกกรณีอยู่ในเวลาทำการ)
   it.each<['ma-2569-014' | 'ma-2569-021' | 'ma-2569-027', number, string, number]>([
     ['ma-2569-014', 11, 'ok', 4],
     ['ma-2569-014', 12, 'risk', 3],
@@ -222,8 +222,8 @@ describe('AC-6: SLA ที่ส่งให้หน้าจอ', () => {
       ackAfter: 10
     })
 
-    expect(sla.target).toBe('SLA 3 วัน')
-    expect(sla.label).toBe('แก้ไขเสร็จ เหลือ 2 วัน')
+    expect(sla.target).toBe('SLA 3 วันทำการ')
+    expect(sla.label).toBe('แก้ไขเสร็จ เหลือ 2 วันทำการ')
     expect(sla.state).toBe('ok')
   })
 

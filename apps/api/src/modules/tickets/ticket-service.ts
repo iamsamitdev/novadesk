@@ -10,12 +10,13 @@ import {
   type NewTicket
 } from '../../db/schema'
 import { notFound, unprocessable } from '../../lib/errors'
-import { calcSla } from '../../legacy/sla'
-import { formatThaiDate, toTicketRow } from '../../legacy/ticket-utils'
+import { formatThaiDate } from '../../legacy/ticket-utils'
 import { isContractActive, toThaiDate } from '../contracts/contract-service'
+import { loadSlaContext } from '../sla/sla-context'
+import { calcSla } from '../sla/sla-engine'
 import { nextTicketCode } from './ticket-code'
+import { toTicketRow } from './ticket-row'
 import type { CreateTicketInput, ListTicketsQuery } from './ticket-schema'
-import { slaDueAt } from './ticket-sla-due'
 import { sortByNewest, sortBySlaRemaining } from './ticket-sort'
 
 const MAX_CODE_ATTEMPTS = 3
@@ -64,7 +65,6 @@ const matchesText = (text: string) =>
 
 /**
  * รายการ Ticket ตามคำค้นและตัวกรอง ไม่ระบุสถานะจะได้เฉพาะที่ยังไม่ปิด
- * (ยังใช้ legacy/ticket-utils ประกอบแถว)
  */
 export const listTickets = async (db: Db, filter: ListTicketsQuery, now: Date) => {
   const { q, status, tier, customerId } = filter
@@ -76,7 +76,11 @@ export const listTickets = async (db: Db, filter: ListTicketsQuery, now: Date) =
       q ? matchesText(q) : undefined
     )
   )
-  const items = rows.map((row) => toTicketRow(row, now))
+  const contextOf = await loadSlaContext(
+    db,
+    rows.map((row) => row.ticket.id)
+  )
+  const items = rows.map((row) => toTicketRow(row, now, contextOf(row.ticket.id)))
   return status === 'resolved' ? sortByNewest(items) : sortBySlaRemaining(items)
 }
 
@@ -172,14 +176,17 @@ export const getTicketByCode = async (db: Db, code: string, now: Date) => {
     .where(eq(ticketEvents.ticketId, row.ticket.id))
     .orderBy(asc(ticketEvents.createdAt), asc(ticketEvents.id))
 
+  const contextOf = await loadSlaContext(db, [row.ticket.id])
+  const sla = calcSla(row.ticket, row.contract.tier, now, contextOf(row.ticket.id))
+
   return {
     ...row.ticket,
     customer: row.customer,
     contract: row.contract,
     site: site ?? null,
     engineer: row.engineer,
-    sla: calcSla(row.ticket, row.contract.tier, now),
-    slaDueAt: slaDueAt(row.ticket, row.contract.tier),
+    sla,
+    slaDueAt: sla.dueAt,
     events
   }
 }
